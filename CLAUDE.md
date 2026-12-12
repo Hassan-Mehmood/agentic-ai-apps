@@ -39,3 +39,11 @@ LLMs.
 1. Function-calling chatbot on an open-source LLM (basic chat first).
 2. Later versions: tools for file editing, writing code, web search and result
    gathering.
+
+## Working rules (this directory only)
+
+These apply to everything inside `agentic-ai/` and nowhere else.
+
+- **Ask before every system design decision.** Runtime, model, libraries, architecture, data formats, interfaces: anything that shapes how the system is built or is costly to change later. Present the options with pros, cons, possible future pitfalls, and what else the decision affects. A recommendation is welcome, but the user decides. Small mechanical choices (file names, formatting, cheap config defaults) don't need this.
+- Record each decision and its reasoning in the project's `DEVLOG.md`.
+- Tag each finished version in git as `<project>-v<N>` (for example `pocket-agent-v1`).

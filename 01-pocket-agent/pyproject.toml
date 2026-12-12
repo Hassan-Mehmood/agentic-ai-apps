@@ -1,0 +1,7 @@
+[project]
+name = "pocket-agent"
+version = "0.1.0"
+description = "A local agent on an open-source LLM, built up from a chatbot to a tool-using agent."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []

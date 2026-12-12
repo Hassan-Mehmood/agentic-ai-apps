@@ -5,3 +5,16 @@
 - Named the project Pocket Agent: it runs on a 6 GB GPU (GTX 1660 Ti) with no paid APIs, and the name still fits once it has tools.
 - Created the project skeleton with uv (Python 3.14).
 - Next: choose the model and runtime, then build the v1 chat loop.
+
+## 2026-12-12: Runtime and model decisions
+
+- **Runtime: Ollama.** Chosen over llama.cpp, LM Studio and Hugging Face Transformers for the fastest path to a working v1. Its OpenAI-compatible API means we can move to llama.cpp later without rewriting the code.
+- **Model: qwen3.5:4b** (about 3.4 GB at 4-bit). It has tool calling, a thinking mode that can be switched off, and leaves about 2 GB of VRAM for context on the 6 GB GTX 1660 Ti.
+- Considered `deepseek-r1:8b`. Locally that is a distill (Qwen3 8B trained on R1's reasoning), not the 671B R1. At about 5.2 GB it nearly fills the GPU, thinks for a long time before each answer, and reasoning distills are known to be shaky at tool calling. Kept as a candidate for a side-by-side comparison later.
+
+## 2026-12-12: Client library and first call
+
+- **Client: official `ollama` Python library** (native API). Chosen for clean control over thinking (`think=`) and per-request context size (`num_ctx`). All model calls will live in one module (`llm.py`) so a runtime switch stays contained. Tool schemas will be written by hand as JSON to keep the mechanism visible.
+- First call: about 104 s, nearly all of it loading the model cold. Warm calls: about 0.2 s for a short reply, about 45-48 tokens/s.
+- At `num_ctx=8192` Ollama put 81% of the model on the GPU and 19% on the CPU. The desktop (browser, apps, compositor) already uses part of the 6 GB, so the model doesn't fully fit. Worth watching as the context grows.
+- The 4B model ignored "in 5 words" on the first try (replied with 11). An early reminder that small models follow instructions loosely.

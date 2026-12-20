@@ -5,7 +5,7 @@ Everything else goes through `stream_chat`, so switching runtimes later
 """
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import config
 import ollama
@@ -17,19 +17,24 @@ class Chunk:
 
     thinking: str = ""
     content: str = ""
+    # Tool calls the model asked for, as {"name": ..., "arguments": {...}} dicts.
+    tool_calls: list[dict] = field(default_factory=list)
     done: bool = False
     # Filled in on the final chunk only.
     tokens: int = 0
     seconds: float = 0.0
 
 
-def stream_chat(messages: list[dict], think: bool) -> Iterator[Chunk]:
+def stream_chat(
+    messages: list[dict], think: bool, tools: list[dict] | None = None
+) -> Iterator[Chunk]:
     """Send the conversation to the model and yield the reply as it is generated."""
     stream = ollama.chat(
         model=config.MODEL,
         messages=messages,
         stream=True,
         think=think,
+        tools=tools,
         options={"num_ctx": config.NUM_CTX},
         keep_alive=config.KEEP_ALIVE,
     )
@@ -37,6 +42,10 @@ def stream_chat(messages: list[dict], think: bool) -> Iterator[Chunk]:
         chunk = Chunk(
             thinking=part.message.thinking or "",
             content=part.message.content or "",
+            tool_calls=[
+                {"name": call.function.name, "arguments": dict(call.function.arguments)}
+                for call in part.message.tool_calls or []
+            ],
             done=bool(part.done),
         )
         if part.done:

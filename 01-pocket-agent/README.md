@@ -60,7 +60,7 @@ If the model's reply asks for a tool, `agent.py` runs it, appends the result to 
 |------|--------------|
 | `calculator` | Exact arithmetic (`+ - * / // % **`, parentheses) through a safe parser, not `eval()` |
 | `current_time` | Current date and time, local or in an IANA timezone like `Asia/Tokyo` |
-| `list_files` | Every file in `workspace/` with its size |
+| `list_files` | The files in `workspace/` with their sizes, leaving out hidden folders like `.venv` |
 | `read_file` | One page of a text file (about 6,000 characters), and where the next page starts |
 | `write_file` | Creates a new file; refuses to overwrite |
 | `edit_file` | Replaces one exact piece of text; changes nothing unless it matches exactly once |

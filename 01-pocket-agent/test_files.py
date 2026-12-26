@@ -90,6 +90,16 @@ class PathTests(WorkspaceTest):
         self.assertIn("hello", self.run_tool("read_file", path="workspace/a.txt"))
 
 
+class ListTests(WorkspaceTest):
+    def test_hidden_folders_are_skipped(self):
+        for name in [".venv/lib/pkg.py", "sub/.git/config", "sub/a.txt", ".env.example"]:
+            file = self.root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("x")
+        listed = [line.split(" (")[0] for line in self.run_tool("list_files").splitlines()]
+        self.assertEqual(listed, [".env.example", "sub/a.txt"])
+
+
 class ReadTests(WorkspaceTest):
     def test_pages_cover_the_whole_file(self):
         lines = [f"line {i} " + "x" * 50 for i in range(1, 501)]

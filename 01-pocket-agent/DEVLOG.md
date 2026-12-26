@@ -125,3 +125,8 @@ Built from the decisions above: `files.py` (path check, paged reads, proposed ch
 - File content is shown with control characters spelled out, so a file can't hide part of a diff from the person approving it.
 
 **Not done / next:** try the approval prompt by hand in a normal terminal (it was tested with scripted answers). Replacing a whole file has no direct tool, so watch whether that gets annoying.
+
+## 2026-12-26: v3 fix, hidden folders in `list_files`
+
+- First real use put a uv project inside `workspace/`, and `list_files` included everything in its `.venv`. With the 100-file limit, package files could crowd out the real ones. It now skips folders whose name starts with a dot. Hidden files such as `.env.example` are still listed.
+- Related surprise: `uv add` run inside `workspace/` changed Pocket Agent's own `pyproject.toml` and `uv.lock`, because uv uses the nearest project above. A project in `workspace/` needs its own `uv init --bare --no-workspace` first.

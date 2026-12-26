@@ -125,7 +125,8 @@ SCHEMAS = [
         "function": {
             "name": "list_files",
             "description": (
-                "List every file in the workspace folder with its size."
+                "List the files in the workspace folder with their sizes. "
+                "Hidden folders like .venv are left out."
             ),
             "parameters": {
                 "type": "object",

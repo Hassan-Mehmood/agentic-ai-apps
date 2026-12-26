@@ -102,8 +102,13 @@ def _uses_crlf(text: str) -> bool:
 def list_files() -> str:
     found = []
     for folder, subfolders, names in os.walk(_root()):
-        # os.walk skips symlinked folders but follows Windows junctions, so drop them.
-        subfolders[:] = [s for s in subfolders if not Path(folder, s).is_junction()]
+        # Skip hidden folders: a .venv alone would fill the list with package files.
+        # os.walk skips symlinked folders but follows Windows junctions, so drop those too.
+        subfolders[:] = [
+            s
+            for s in subfolders
+            if not s.startswith(".") and not Path(folder, s).is_junction()
+        ]
         for name in names:
             full = Path(folder, name)
             if not full.is_symlink():

@@ -7,8 +7,9 @@ Everything else goes through `stream_chat`, so switching runtimes later
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-import config
 import ollama
+
+import config
 
 
 @dataclass
@@ -22,6 +23,7 @@ class Chunk:
     done: bool = False
     # Filled in on the final chunk only.
     tokens: int = 0
+    prompt_tokens: int = 0
     seconds: float = 0.0
 
 
@@ -50,5 +52,6 @@ def stream_chat(
         )
         if part.done:
             chunk.tokens = part.eval_count or 0
+            chunk.prompt_tokens = part.prompt_eval_count or 0
             chunk.seconds = (part.eval_duration or 0) / 1e9
         yield chunk

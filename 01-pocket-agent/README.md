@@ -10,7 +10,8 @@ It starts as a plain chatbot and gains abilities in later versions: function cal
 |---------|--------|--------------|
 | v1 | done | Streaming terminal chat with thinking display (no tools yet) |
 | v2 | done | Function calling: a calculator and a current-time tool, in a bounded tool loop |
-| v3+ | planned | Tools: file editing, code writing, web search |
+| v3 | done | File tools: list, read, create and edit files in `workspace/`, with approval before each write |
+| v4+ | planned | Tools: code writing, web search |
 
 ## Setup
 
@@ -27,7 +28,7 @@ It starts as a plain chatbot and gains abilities in later versions: function cal
 uv run main.py
 ```
 
-Commands inside the chat: `/think [on|off]` (thinking, off by default; no argument toggles), `/clear` (new conversation), `/help`, `/exit`. Ctrl+C stops a reply mid-stream and discards that turn.
+Commands inside the chat: `/think [on|off]` (thinking, off by default; no argument toggles), `/clear` (new conversation, also ends "allow this session"), `/help`, `/exit`. Ctrl+C stops a reply mid-stream and discards that turn.
 
 Settings live in [config.py](config.py) and can be overridden with environment variables:
 
@@ -44,17 +45,38 @@ Settings live in [config.py](config.py) and can be overridden with environment v
 main.py   terminal UI (Rich): input, commands, live rendering of thinking, tool calls, answer
 agent.py  conversation history and the tool loop, no UI code
 tools.py  tool schemas (hand-written JSON) and the functions they run
+files.py  the file tools: path check, paged reads, proposed changes
 llm.py    the only file that talks to Ollama; swap runtimes by rewriting this
 config.py settings
 ```
 
 Each turn, `agent.py` appends your message to the history and sends the whole history to the model through `llm.py`. The reply streams back as chunks of "thinking" and "content". Only the content is saved to history, so the model's earlier reasoning doesn't eat into the context window.
 
-### Tools (v2)
+### Tools
 
-If the model's reply asks for a tool, `agent.py` runs it, appends the result to the history and calls the model again. This repeats until the model answers in plain text, with a cap of 5 model calls per turn. Tool errors go back to the model as text instead of crashing the loop. A turn that doesn't finish (Ctrl+C, error, hitting the cap) is removed from the history.
+If the model's reply asks for a tool, `agent.py` runs it, appends the result to the history and calls the model again. This repeats until the model answers in plain text, with a cap of 10 model calls per turn. Tool errors go back to the model as text instead of crashing the loop. A turn that doesn't finish (Ctrl+C, error, hitting the cap) is removed from the history.
 
 | Tool | What it does |
 |------|--------------|
 | `calculator` | Exact arithmetic (`+ - * / // % **`, parentheses) through a safe parser, not `eval()` |
 | `current_time` | Current date and time, local or in an IANA timezone like `Asia/Tokyo` |
+| `list_files` | Every file in `workspace/` with its size |
+| `read_file` | One page of a text file (about 6,000 characters), and where the next page starts |
+| `write_file` | Creates a new file; refuses to overwrite |
+| `edit_file` | Replaces one exact piece of text; changes nothing unless it matches exactly once |
+
+### File safety (v3)
+
+The file tools only work inside `workspace/`, which is created on first use and ignored by git. Paths that lead outside it (`..`, absolute paths, links) are refused.
+
+`write_file` and `edit_file` don't write anything themselves. They return a proposed change, the UI shows it as a diff, and you answer `y` (yes), `n` (no) or `a` (allow for this session). After `a`, diffs still appear but without the prompt, until you exit or use `/clear`.
+
+If a turn is discarded (Ctrl+C, an error, or the call cap), files it already wrote stay changed, and the UI lists them.
+
+## Tests
+
+```bash
+uv run python -m unittest
+```
+
+They cover the path check, paging, edits and the approval step, and don't need Ollama.

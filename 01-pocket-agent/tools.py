@@ -2,7 +2,8 @@
 
 Each tool is a hand-written JSON schema (what the model sees) plus a plain
 Python function (what actually runs). `TOOLS` ties them together by name.
-Every function takes simple arguments and returns a string for the model.
+Every function takes simple arguments and returns a string for the model, except
+the ones that write files: they return a `Change` that needs approval first.
 """
 
 import ast
@@ -10,6 +11,9 @@ import operator
 from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import files
+from files import Change
 
 # --- calculator -------------------------------------------------------------
 
@@ -116,11 +120,104 @@ SCHEMAS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_files",
+            "description": (
+                "List every file in the workspace folder with its size."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {},
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": (
+                "Read a text file from the workspace. Long files come in pages: "
+                "the result says which start_line to use for the next page."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path inside the workspace, for example 'notes.txt'.",
+                    },
+                    "start_line": {
+                        "type": "integer",
+                        "description": "Line to start from. Leave out to start at the beginning.",
+                    },
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "write_file",
+            "description": (
+                "Create a new text file in the workspace. Fails if the file already "
+                "exists: use edit_file to change an existing file."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path inside the workspace, for example 'notes.txt'.",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The full text of the new file.",
+                    },
+                },
+                "required": ["path", "content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "edit_file",
+            "description": (
+                "Change an existing file by replacing one exact piece of text. "
+                "Read the file first and copy old_text exactly as it appears."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Path inside the workspace, for example 'notes.txt'.",
+                    },
+                    "old_text": {
+                        "type": "string",
+                        "description": "The exact text to replace. Must appear only once in the file.",
+                    },
+                    "new_text": {
+                        "type": "string",
+                        "description": "The text to put in its place.",
+                    },
+                },
+                "required": ["path", "old_text", "new_text"],
+            },
+        },
+    },
 ]
 
-FUNCTIONS: dict[str, Callable[..., str]] = {
+FUNCTIONS: dict[str, Callable[..., str | Change]] = {
     "calculator": calculator,
     "current_time": current_time,
+    "list_files": files.list_files,
+    "read_file": files.read_file,
+    "write_file": files.write_file,
+    "edit_file": files.edit_file,
 }
 
 # Catch schema/function drift at startup instead of as silent bad tool calls.
@@ -130,8 +227,11 @@ assert _schema_names == set(FUNCTIONS), (
 )
 
 
-def run_tool(name: str, arguments: dict) -> str:
-    """Run a tool by name. Problems come back as text so the model can react."""
+def run_tool(name: str, arguments: dict) -> str | Change:
+    """Run a tool by name. Problems come back as text so the model can react.
+
+    A `Change` result means nothing is written yet: it needs `apply_change`.
+    """
     function = FUNCTIONS.get(name)
     if function is None:
         return f"Error: unknown tool '{name}'. Available: {', '.join(FUNCTIONS)}"
@@ -139,5 +239,15 @@ def run_tool(name: str, arguments: dict) -> str:
         return function(**arguments)
     except TypeError as err:
         return f"Error: bad arguments for {name}: {err}"
+    except ValueError as err:  # the tool refused; the message says why
+        return f"Error: {err}"
     except Exception as err:  # a tool bug must not crash the agent loop
         return f"Error: {name} failed: {err}"
+
+
+def apply_change(change: Change) -> str:
+    """Write an approved change. Problems come back as text here too."""
+    try:
+        return files.apply_change(change)
+    except (ValueError, OSError) as err:
+        return f"Error: nothing was written: {err}"

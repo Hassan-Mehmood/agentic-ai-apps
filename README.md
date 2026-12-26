@@ -8,7 +8,7 @@ Each project is self-contained in its own folder, with a `README.md` on how to r
 
 | # | Project | Status | Description |
 |---|---------|--------|-------------|
-| 01 | [Pocket Agent](01-pocket-agent/) | in progress | Local agent on an open-source LLM: chat (v1), calculator and time tools (v2), more tools later |
+| 01 | [Pocket Agent](01-pocket-agent/) | in progress | Local agent on an open-source LLM: chat (v1), calculator and time tools (v2), file tools with approval (v3), more tools later |
 
 ## Stack
 
